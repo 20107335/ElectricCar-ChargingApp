@@ -14,25 +14,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import org.setu.electriccar.models.ChargeSession
-import org.setu.electriccar.models.ChargingPoint
-import org.setu.electriccar.models.ChargingStation
 import org.setu.electriccar.models.Vehicle
-import java.text.ParseException
-import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Date
 import java.util.Locale
 
+// View: only draws the form and passes inputs to AddEditPresenter
 class AddEditActivity : AppCompatActivity() {
 
-    // "vehicle" = add/edit a vehicle, "booking" = book a charging point
-    private var mode = "vehicle"
-
-    private var editingVehicle: Vehicle? = null
-    private var station: ChargingStation? = null
-    private var point: ChargingPoint? = null
-    private var vehicles: List<Vehicle> = emptyList()
+    private lateinit var presenter: AddEditPresenter
 
     private lateinit var formTitle: TextView
     private lateinit var infoText: TextView
@@ -69,116 +58,79 @@ class AddEditActivity : AppCompatActivity() {
         dateInput = findViewById(R.id.dateInput)
         timeInput = findViewById(R.id.timeInput)
 
-        mode = intent.getStringExtra("mode") ?: "vehicle"
-
-        if (mode == "booking") {
-            setupBooking()
-        } else {
-            setupVehicle()
-        }
+        presenter = AddEditPresenter(this)
 
         saveButton.setOnClickListener {
-            if (mode == "booking") {
-                saveBooking()
+            if (presenter.mode == "booking") {
+                presenter.onConfirmBooking(
+                    vehicleSpinner.selectedItemPosition,
+                    dateInput.text.toString(),
+                    timeInput.text.toString()
+                )
             } else {
-                saveVehicle()
+                presenter.onSaveVehicle(
+                    makeInput.text.toString(),
+                    modelInput.text.toString(),
+                    batteryInput.text.toString(),
+                    connectorInput.text.toString()
+                )
             }
         }
 
-        findViewById<Button>(R.id.cancelButton).setOnClickListener {
-            finish()
-        }
+        findViewById<Button>(R.id.cancelButton).setOnClickListener { finish() }
+
+        presenter.start(
+            intent.getStringExtra("mode") ?: "vehicle",
+            intent.getLongExtra("vehicleId", -1L),
+            intent.getLongExtra("stationId", -1L),
+            intent.getLongExtra("pointId", -1L)
+        )
     }
 
-    // ---------- Vehicle ----------
-    private fun setupVehicle() {
+    // ---------- Called by the presenter ----------
+
+    fun showVehicleForm(title: String, buttonText: String, vehicle: Vehicle?) {
         findViewById<LinearLayout>(R.id.vehicleFields).visibility = View.VISIBLE
-
-        val vehicleId = intent.getLongExtra("vehicleId", -1L)
-        editingVehicle = AppData.currentUser?.vehicles?.find { it.vehicleId == vehicleId }
-
-        val vehicle = editingVehicle
+        formTitle.text = title
+        saveButton.text = buttonText
         if (vehicle != null) {
-            formTitle.text = "Edit Vehicle"
-            saveButton.text = "Save Changes"
             makeInput.setText(vehicle.make)
             modelInput.setText(vehicle.model)
             batteryInput.setText(vehicle.batteryCapacity.toString())
             connectorInput.setText(vehicle.connectorType)
-        } else {
-            formTitle.text = "Add Vehicle"
-            saveButton.text = "Add Vehicle"
         }
     }
 
-    private fun saveVehicle() {
-        val make = makeInput.text.toString().trim()
-        val model = modelInput.text.toString().trim()
-        val battery = batteryInput.text.toString().toIntOrNull()
-        val connector = connectorInput.text.toString().trim()
+    fun showBookingForm(title: String, buttonText: String, info: String,
+                        vehicleNames: List<String>, today: String) {
+        findViewById<LinearLayout>(R.id.bookingFields).visibility = View.VISIBLE
+        formTitle.text = title
+        saveButton.text = buttonText
 
-        if (make.isEmpty() || model.isEmpty() || connector.isEmpty()) {
-            messageText.text = "Fill in every field."
-            return
-        }
-        if (battery == null || battery <= 0) {
-            messageText.text = "Battery capacity must be a number above 0."
-            return
-        }
+        infoText.visibility = View.VISIBLE
+        infoText.text = info
 
-        val user = AppData.currentUser ?: return
-        val vehicle = editingVehicle
+        vehicleSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, vehicleNames)
 
-        if (vehicle != null) {
-            vehicle.make = make
-            vehicle.model = model
-            vehicle.batteryCapacity = battery
-            vehicle.connectorType = connector
-        } else {
-            val newId = (user.vehicles.maxOfOrNull { it.vehicleId } ?: 0L) + 1
-            user.vehicles.add(Vehicle(newId, make, model, battery, connector))
-        }
+        dateInput.setText(today)
+        dateInput.setOnClickListener { showDatePicker() }
+        timeInput.setOnClickListener { showTimePicker() }
+    }
 
-        AppData.store.save()
+    fun disableSave(message: String) {
+        messageText.text = message
+        saveButton.isEnabled = false
+    }
+
+    fun showError(message: String) {
+        messageText.text = message
+    }
+
+    fun close() {
         finish()
     }
 
-    // ---------- Booking ----------
-    private fun setupBooking() {
-        val stationId = intent.getLongExtra("stationId", -1L)
-        val pointId = intent.getLongExtra("pointId", -1L)
-        station = AppData.store.findStation(stationId)
-        point = station?.chargingPoints?.find { it.pointId == pointId }
-
-        val currentStation = station
-        val currentPoint = point
-        if (currentStation == null || currentPoint == null) {
-            finish()
-            return
-        }
-
-        findViewById<LinearLayout>(R.id.bookingFields).visibility = View.VISIBLE
-        formTitle.text = "Book a Charging Point"
-        saveButton.text = "Confirm Booking"
-
-        infoText.visibility = View.VISIBLE
-        infoText.text = "${currentStation.name} – Point ${currentPoint.pointId}\n" +
-                "${currentPoint.powerOutput} kW – €${currentPoint.pricePerKwh}/kWh\n" +
-                "Connector: ${currentPoint.connector?.connectorType ?: "none"}"
-
-        vehicles = AppData.currentUser?.vehicles ?: emptyList()
-        val vehicleNames = vehicles.map { "${it.make} ${it.model} (${it.connectorType})" }
-        vehicleSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, vehicleNames)
-
-        dateInput.setText(SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date()))
-        dateInput.setOnClickListener { showDatePicker() }
-        timeInput.setOnClickListener { showTimePicker() }
-
-        if (vehicles.isEmpty()) {
-            messageText.text = "Add a vehicle in My Vehicles before booking."
-            saveButton.isEnabled = false
-        }
-    }
+    // ---------- Pickers (pure UI) ----------
 
     private fun showDatePicker() {
         val calendar = Calendar.getInstance()
@@ -208,57 +160,5 @@ class AddEditActivity : AppCompatActivity() {
             true
         )
         dialog.show()
-    }
-
-    private fun saveBooking() {
-        val currentStation = station ?: return
-        val currentPoint = point ?: return
-        if (vehicles.isEmpty()) return
-
-        val vehicle = vehicles[vehicleSpinner.selectedItemPosition]
-        val date = dateInput.text.toString().trim()
-        val time = timeInput.text.toString().trim()
-
-        val format = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
-        format.isLenient = false
-
-        val bookedDate = try {
-            format.parse("$date $time")
-        } catch (e: ParseException) {
-            null
-        }
-
-        if (bookedDate == null) {
-            messageText.text = "Pick a date and a time."
-            return
-        }
-        if (bookedDate.before(Date())) {
-            messageText.text = "Pick a time in the future."
-            return
-        }
-
-        val pointConnector = currentPoint.connector?.connectorType ?: ""
-        if (!pointConnector.equals(vehicle.connectorType, ignoreCase = true)) {
-            messageText.text = "This point uses $pointConnector but your " +
-                    "${vehicle.make} ${vehicle.model} uses ${vehicle.connectorType}."
-            return
-        }
-        if (currentPoint.status != "Available") {
-            messageText.text = "This point is no longer available."
-            return
-        }
-
-        currentPoint.status = "Booked"
-        AppData.store.createBooking(
-            ChargeSession(
-                startTime = format.format(bookedDate),
-                status = "Booked",
-                chargingPoint = currentPoint,
-                userId = AppData.currentUser?.userId ?: 0,
-                vehicle = vehicle,
-                stationName = currentStation.name
-            )
-        )
-        finish()
     }
 }
