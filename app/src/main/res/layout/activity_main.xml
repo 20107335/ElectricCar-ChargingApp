@@ -28,6 +28,17 @@
         android:text="View Stations" />
 
     <Button
+        android:id="@+id/stationMapButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="32dp"
+        android:layout_marginTop="16dp"
+        android:layout_marginEnd="32dp"
+        android:backgroundTint="#6750A4"
+        android:textColor="#FFFFFF"
+        android:text="Station Map" />
+
+    <Button
         android:id="@+id/viewVehiclesButton"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -50,6 +61,17 @@
         android:text="My Bookings" />
 
     <Button
+        android:id="@+id/nightModeButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="32dp"
+        android:layout_marginTop="16dp"
+        android:layout_marginEnd="32dp"
+        android:backgroundTint="#6750A4"
+        android:textColor="#FFFFFF"
+        android:text="Dark Mode" />
+
+    <Button
         android:id="@+id/logoutButton"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -60,14 +82,4 @@
         android:textColor="#FFFFFF"
         android:text="Log Out" />
 
-    <Button
-        android:id="@+id/nightModeButton"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="32dp"
-        android:layout_marginTop="16dp"
-        android:layout_marginEnd="32dp"
-        android:backgroundTint="#6750A4"
-        android:textColor="#FFFFFF"
-    android:text="Dark Mode" />
 </LinearLayout>

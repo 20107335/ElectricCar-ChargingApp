@@ -37,6 +37,8 @@ data class ChargingStation(
     var name: String = "",
     var address: String = "",
     var openingHours: String = "",
+    var lat: Double = 0.0,
+    var lng: Double = 0.0,
     var chargingPoints: ArrayList<ChargingPoint> = ArrayList()
 )
 

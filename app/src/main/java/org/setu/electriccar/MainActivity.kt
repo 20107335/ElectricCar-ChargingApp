@@ -30,6 +30,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(R.id.viewStationsButton).setOnClickListener { openList("stations") }
+
+        // Opens the OpenStreetMap screen with every station and the user's location
+        findViewById<Button>(R.id.stationMapButton).setOnClickListener {
+            startActivity(Intent(this, MapActivity::class.java))
+        }
+
         findViewById<Button>(R.id.viewVehiclesButton).setOnClickListener { openList("vehicles") }
         findViewById<Button>(R.id.myBookingsButton).setOnClickListener { openList("bookings") }
 
