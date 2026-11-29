@@ -33,6 +33,7 @@ android {
 
 dependencies {
     implementation(libs.androidx.activity.ktx)
+    implementation("org.osmdroid:osmdroid-android:6.1.20")
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.constraintlayout)
     implementation(libs.androidx.core.ktx)
