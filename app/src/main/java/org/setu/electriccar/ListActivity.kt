@@ -57,6 +57,7 @@ class ListActivity : AppCompatActivity() {
         val hintText = findViewById<TextView>(R.id.hintText)
         val filterButton = findViewById<Button>(R.id.filterButton)
         val addButton = findViewById<Button>(R.id.addButton)
+        val deleteAllButton = findViewById<Button>(R.id.deleteAllButton)
 
         when (mode) {
             "stations" -> {
@@ -80,10 +81,14 @@ class ListActivity : AppCompatActivity() {
                     intent.putExtra("mode", "vehicle")
                     startActivity(intent)
                 }
+                deleteAllButton.visibility = View.VISIBLE
+                deleteAllButton.setOnClickListener { deleteAllVehicles() }
             }
             "bookings" -> {
                 titleText.text = "My Bookings"
                 hintText.text = "Tap a booking to cancel – hold to delete"
+                deleteAllButton.visibility = View.VISIBLE
+                deleteAllButton.setOnClickListener { deleteAllBookings() }
             }
         }
     }
@@ -224,6 +229,19 @@ class ListActivity : AppCompatActivity() {
         )
     }
 
+    private fun deleteAllVehicles() {
+        val vehicles = AppData.currentUser?.vehicles ?: return
+        if (vehicles.isEmpty()) {
+            showMessage("Delete all", "You have no vehicles to delete.")
+            return
+        }
+        confirm("Delete all vehicles", "Delete all ${vehicles.size} of your vehicles? This can't be undone.") {
+            vehicles.clear()
+            AppData.store.save()
+            showList()
+        }
+    }
+
     // ---------- Bookings ----------
     private fun showBookings() {
         val userId = AppData.currentUser?.userId
@@ -262,6 +280,19 @@ class ListActivity : AppCompatActivity() {
                 }
             }
         )
+    }
+
+    private fun deleteAllBookings() {
+        val userId = AppData.currentUser?.userId ?: return
+        val count = AppData.store.sessions.count { it.userId == userId }
+        if (count == 0) {
+            showMessage("Delete all", "You have no bookings to delete.")
+            return
+        }
+        confirm("Delete all bookings", "Delete all $count of your bookings? Any upcoming ones will be cancelled.") {
+            AppData.store.deleteAllBookings(userId)
+            showList()
+        }
     }
 
     private fun cancelBooking(booking: ChargeSession) {

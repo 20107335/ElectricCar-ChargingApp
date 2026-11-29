@@ -67,6 +67,17 @@ class MemStore(context: Context) {
         save()
     }
 
+    fun deleteAllBookings(userId: Long) {
+        // free up any points this user still has booked
+        for (session in sessions) {
+            if (session.userId == userId && session.status == "Booked") {
+                session.chargingPoint?.status = "Available"
+            }
+        }
+        sessions.removeAll { it.userId == userId }
+        save()
+    }
+
     fun findBookingForPoint(point: ChargingPoint): ChargeSession? {
         return sessions.find { it.status == "Booked" && it.chargingPoint === point }
     }
