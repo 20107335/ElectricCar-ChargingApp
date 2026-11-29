@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item
+        android:id="@+id/nav_stations"
+        android:title="View Stations" />
+
+    <item
+        android:id="@+id/nav_map"
+        android:title="Station Map" />
+
+    <item
+        android:id="@+id/nav_vehicles"
+        android:title="My Vehicles" />
+
+    <item
+        android:id="@+id/nav_bookings"
+        android:title="My Bookings" />
+
+    <item
+        android:id="@+id/nav_night"
+        android:title="Dark Mode" />
+
+    <item
+        android:id="@+id/nav_logout"
+        android:title="Log Out" />
+
+</menu>
