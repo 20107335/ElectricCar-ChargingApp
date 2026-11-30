@@ -32,6 +32,7 @@ class MemStore(context: Context) {
     fun save() {
         usersFile.writeText(Gson().toJson(users))
         sessionsFile.writeText(Gson().toJson(sessions))
+        AppData.uploadToCloud()   // back up the logged-in user's data to Firestore
     }
 
     // ---------- Users ----------

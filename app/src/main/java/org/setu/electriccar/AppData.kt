@@ -3,10 +3,16 @@ package org.setu.electriccar
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.appcompat.app.AppCompatDelegate
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
+import org.setu.electriccar.models.ChargeSession
 import org.setu.electriccar.models.ChargingPoint
 import org.setu.electriccar.models.ChargingStation
 import org.setu.electriccar.models.Connector
 import org.setu.electriccar.models.User
+import org.setu.electriccar.models.Vehicle
 
 object AppData {
 
@@ -39,6 +45,75 @@ object AppData {
     fun logout() {
         currentUser = null
         prefs.edit().remove("loggedInEmail").apply()
+        FirebaseAuth.getInstance().signOut()
+    }
+
+    // ---------- Firebase cloud storage ----------
+
+    // Saves the logged-in user's vehicles and bookings to Firestore: users/{firebase uid}
+    fun uploadToCloud() {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        val user = currentUser ?: return
+        val bookings = store.sessions.filter { it.userId == user.userId }
+
+        val data = mapOf(
+            "name" to user.name,
+            "email" to user.email,
+            "vehiclesJson" to Gson().toJson(user.vehicles),
+            "bookingsJson" to Gson().toJson(bookings)
+        )
+        FirebaseFirestore.getInstance().collection("users").document(uid).set(data)
+    }
+
+    // Loads the user's vehicles and bookings back from Firestore, then calls done()
+    fun downloadFromCloud(done: () -> Unit) {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
+        val user = currentUser
+        if (uid == null || user == null) {
+            done()
+            return
+        }
+
+        FirebaseFirestore.getInstance().collection("users").document(uid).get()
+            .addOnSuccessListener { doc ->
+                if (doc.exists()) {
+                    val gson = Gson()
+
+                    val vehiclesJson = doc.getString("vehiclesJson")
+                    if (vehiclesJson != null) {
+                        val type = object : TypeToken<ArrayList<Vehicle>>() {}.type
+                        user.vehicles = gson.fromJson(vehiclesJson, type) ?: ArrayList()
+                    }
+
+                    val bookingsJson = doc.getString("bookingsJson")
+                    if (bookingsJson != null) {
+                        val type = object : TypeToken<ArrayList<ChargeSession>>() {}.type
+                        val cloudBookings: ArrayList<ChargeSession> = gson.fromJson(bookingsJson, type) ?: ArrayList()
+
+                        // replace this user's local bookings with the cloud copy
+                        store.sessions.removeAll { it.userId == user.userId }
+                        for (booking in cloudBookings) {
+                            booking.userId = user.userId
+                            booking.sessionId = (store.sessions.maxOfOrNull { it.sessionId } ?: 0L) + 1
+                            store.sessions.add(booking)
+                        }
+
+                        // reset every point, then mark the booked ones again
+                        for (station in store.stations) {
+                            for (point in station.chargingPoints) {
+                                point.status = "Available"
+                            }
+                        }
+                        store.relink()
+                    }
+
+                    store.save()
+                }
+                done()
+            }
+            .addOnFailureListener {
+                done()   // offline or error: carry on with the local copy
+            }
     }
 
     // ---------- Night mode ----------
@@ -120,6 +195,7 @@ object AppData {
             )
         )
     }
+
     private fun point(id: Long, power: Double, price: Double, connectorType: String, maxPower: Int): ChargingPoint {
         return ChargingPoint(
             pointId = id,
